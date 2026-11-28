@@ -6,10 +6,15 @@ Attribute VB_Name = "mChatGPT"
 ' YouTube: https://youtube.com/@codingisfun
 ' Date Created: 2023/10/07
 ' Last Modified: 2026/11/28
-' Version: 1.1
+' Version: 1.1.1
 ' Changes in 1.1 (November 2026): OpenAI shut down gpt-4 and gpt-3.5-turbo on
 '   October 23, 2026. The default model is now gpt-6-luna, "max_tokens" became
 '   "max_completion_tokens" and "temperature" was replaced by "reasoning_effort".
+' Changes in 1.1.1 (November 2026): the AI_OUTPUT sheet is found and created in
+'   the active workbook (a second prompt no longer fails with "That name is
+'   already taken" when the module runs from PERSONAL.XLSB), the reference check
+'   is skipped when "Trust access to the VBA project object model" is off, and
+'   an empty answer from the model now shows its finish reason.
 ' ===================================================================
 '
 ' Description:
@@ -133,6 +138,7 @@ Sub ChatGPT()
 100       Application.ScreenUpdating = False
 110       If TypeName(Selection) <> "Range" Then
 120           MsgBox "Please select only cells to proceed.", vbCritical, "Invalid Selection"
+125           Application.ScreenUpdating = True
 130           Exit Sub
 140       End If
           
@@ -196,9 +202,10 @@ Sub ChatGPT()
               Dim lines As Variant
 380           lines = Split(Replace(Replace(completion, vbCrLf, vbLf), vbCr, vbLf), vbLf)
               
-              ' Get the output worksheet, create if it doesn't exist
+              ' Get the output worksheet in the active workbook, create if it doesn't exist
+              ' (ThisWorkbook would be PERSONAL.XLSB when the macro is stored there)
               Dim outputWs As Worksheet
-390           Set outputWs = GetOrCreateSheet(ThisWorkbook, "AI_OUTPUT")
+390           Set outputWs = GetOrCreateSheet(ActiveWorkbook, "AI_OUTPUT")
               Dim outputRange As Range
 400           Set outputRange = outputWs.Range("A1") 'Start writing from A1 in the output sheet
 
@@ -242,14 +249,30 @@ End Sub
 ' Description: Verifies if the "Microsoft Scripting Runtime" reference is enabled.
 ' Returns: BOOLEAN - True if reference is enabled, otherwise False.
 ' Notes: Informs the user via a message box on how to enable the reference if not enabled.
+'        Reading the references needs "Trust access to the VBA project object model"
+'        (File > Options > Trust Center > Trust Center Settings > Macro Settings).
+'        Without that access the check is skipped and returns True: the demo workbook
+'        already has the reference, and a missing one still shows a compile error.
 ' =====================================================================================
 Private Function CheckReference() As Boolean
           Dim ref As Object
+          Dim refs As Object
           Dim found As Boolean
 580       found = False
           
+          ' Skip the check if Excel does not allow access to the VBA project
+581       On Error Resume Next
+582       Set refs = ThisWorkbook.VBProject.References
+583       If Err.Number <> 0 Or refs Is Nothing Then
+584           Err.Clear
+585           On Error GoTo 0
+586           CheckReference = True
+587           Exit Function
+588       End If
+589       On Error GoTo 0
+          
           ' Loop through all references in the VBA project to find "Scripting"
-590       For Each ref In ThisWorkbook.VBProject.References
+590       For Each ref In refs
 600           If InStr(1, ref.Name, "Scripting") > 0 Then
 610               found = True
 620               Exit For
@@ -305,8 +328,17 @@ Function ParseResponse(ByVal response As String) As String
 830       End If
 
           ' Extract the "content" field from the JSON response
+          Dim rawContent As Variant
           Dim content As String
-840       content = json("choices")(1)("message")("content")
+832       rawContent = json("choices")(1)("message")("content")
+834       If IsNull(rawContent) Then rawContent = ""
+
+          ' An empty answer (for example when the token limit was used up) shows the reason
+836       If Len(rawContent) = 0 Then
+838           Err.Raise Number:=vbObjectError + 1024, _
+                  Description:="The model returned no text (finish reason: " & json("choices")(1)("finish_reason") & ")."
+839       End If
+840       content = rawContent
 
           ' Return the content
 850       ParseResponse = content
@@ -352,7 +384,7 @@ End Function
 ' =====================================================================================
 Private Function ReplaceBackslash(text As Variant) As String
 940       On Error Resume Next
-          Dim i As Integer
+          Dim i As Long
           Dim newText As String
 950       newText = ""
 960       For i = 1 To Len(text)
@@ -417,22 +449,23 @@ End Function
 ' Parameters:
 '   - wb As Workbook: The workbook where the sheet is located or will be created.
 '   - sheetName As String: The name of the sheet to find or create.
-' Description: Finds a worksheet within the specified workbook with the provided name.
-'              If not found, it creates a new sheet with that name.
+' Description: Finds a worksheet within the specified workbook with the provided name
+'              (not case-sensitive, like Excel). If not found, it creates a new sheet
+'              with that name at the end of the same workbook.
 ' Returns: Worksheet - The found or newly created worksheet.
 ' Notes: Ensure sheet names comply with Excel’s naming rules to prevent run-time errors.
 ' =====================================================================================
 Function GetOrCreateSheet(wb As Workbook, sheetName As String) As Worksheet
           Dim sheet As Worksheet
           
-1180      For Each sheet In wb.Sheets
-1190          If sheet.Name = sheetName Then
+1180      For Each sheet In wb.Worksheets
+1190          If StrComp(sheet.Name, sheetName, vbTextCompare) = 0 Then
 1200              Set GetOrCreateSheet = sheet
 1210              Exit Function
 1220          End If
 1230      Next sheet
           
-          ' If the sheet does not exist, create it
-1240      Set GetOrCreateSheet = Sheets.Add(After:=Sheets(Sheets.Count))
+          ' If the sheet does not exist, create it in the same workbook
+1240      Set GetOrCreateSheet = wb.Worksheets.Add(After:=wb.Sheets(wb.Sheets.Count))
 1250      GetOrCreateSheet.Name = sheetName
 End Function

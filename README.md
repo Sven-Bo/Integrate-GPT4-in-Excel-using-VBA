@@ -5,7 +5,11 @@ This repository contains VBA modules that enable integration of the GPT-3.5-turb
 
 > **Updated November 2026:** OpenAI shut down `gpt-4` and `gpt-3.5-turbo` on October 23, 2026, so the model from the video now returns an error. `mChatGPT.bas` now uses `gpt-6-luna`, OpenAI's fast and inexpensive model. To use another model, change the `OPENAI_MODEL` constant at the top of the module ([list of current models](https://developers.openai.com/api/docs/models)). Two settings changed with it: `max_tokens` is now `max_completion_tokens`, and `OPENAI_TEMPERATURE` was replaced by `OPENAI_REASONING_EFFORT`, because current GPT models do not accept a temperature together with reasoning. The system message is now sent with the `developer` role.
 >
-> If the macro in `Demo_ChatGPT.xlsm` still shows `gpt-4` in the VBA editor, delete the `mChatGPT` module and import the updated `mChatGPT.bas` (VBA editor > File > Import File...). Keep the `JsonConverter` module and the "Microsoft Scripting Runtime" reference.
+> Also fixed: the `AI_OUTPUT` sheet is now looked up and created in the same workbook, the active one. Before, the module searched `ThisWorkbook` (`PERSONAL.XLSB` when you store the macro there) but added the sheet to the active workbook, so the second prompt failed with "That name is already taken".
+>
+> The module checks for the "Microsoft Scripting Runtime" reference by reading `VBProject.References`, which needs "Trust access to the VBA project object model" (File > Options > Trust Center > Trust Center Settings > Macro Settings). If that option is off, the check is now skipped instead of stopping the macro with an error. `JsonConverter` still needs the reference itself.
+>
+> `Demo_ChatGPT.xlsm` still contains the old module. To get these fixes, delete the `mChatGPT` module in the VBA editor and import the updated `mChatGPT.bas` (VBA editor > File > Import File...). Keep the `JsonConverter` module and the "Microsoft Scripting Runtime" reference.
 
 ## MyToolBelt Add-in
 If you're looking for a more comprehensive solution, consider trying the [MyToolBelt Add-in](https://pythonandvba.com/mytoolbelt). This Excel add-in also integrates ChatGPT into Excel, alongside additional features and improved error handling to enhance the user experience and streamline tasks.

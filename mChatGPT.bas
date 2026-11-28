@@ -5,8 +5,11 @@ Attribute VB_Name = "mChatGPT"
 ' Website: https://pythonandvba.com
 ' YouTube: https://youtube.com/@codingisfun
 ' Date Created: 2023/10/07
-' Last Modified: 2023/10/07
-' Version: 1.0
+' Last Modified: 2026/11/28
+' Version: 1.1
+' Changes in 1.1 (November 2026): OpenAI shut down gpt-4 and gpt-3.5-turbo on
+'   October 23, 2026. The default model is now gpt-6-luna, "max_tokens" became
+'   "max_completion_tokens" and "temperature" was replaced by "reasoning_effort".
 ' ===================================================================
 '
 ' Description:
@@ -53,28 +56,36 @@ Attribute VB_Name = "mChatGPT"
 ' ===================================================================
 '
 ' API Key:
-'   Obtain your OpenAI API key from: https://platform.openai.com/account/api-keys
+'   Obtain your OpenAI API key from: https://platform.openai.com/api-keys
 Const OPENAI_API_KEY As String = "sk-XXX"
 '
 ' Model Specification:
-'   Specify the OpenAI model to interact with. Default set to GPT-4.
-'   Adjust as per your usage and API capabilities.
-Const OPENAI_MODEL As String = "gpt-4" ' Alternatively: 'gpt-3.5-turbo
+'   Specify the OpenAI model to interact with. Default set to GPT-6 Luna,
+'   OpenAI's fast and inexpensive model (November 2026).
+'   Change this line to use another model. Current models:
+'   https://developers.openai.com/api/docs/models
+'   (gpt-4 and gpt-3.5-turbo were shut down on October 23, 2026.)
+Const OPENAI_MODEL As String = "gpt-6-luna"
 '
 ' System Content:
 '   Set the initial system content to establish the context of the
 '   assistant (useful in maintaining consistent interactions).
+'   It is sent as a "developer" message, the role current models use
+'   for these instructions.
 Const OPENAI_SYSTEM_CONTENT As String = "You are a helpful assistant"
 '
 ' Max Tokens:
 '   Define the maximum number of tokens (words/characters) in the
-'   response. Adjust according to your requirements.
+'   response, including the model's internal reasoning.
+'   Adjust according to your requirements.
 Const OPENAI_MAX_TOKENS As String = "4096"
 '
-' Temperature:
-'   Determine the randomness of the model’s output. Set it between 0 and 1,
-'   where 0 is deterministic and 1 is very random.
-Const OPENAI_TEMPERATURE As String = "0.5"
+' Reasoning Effort:
+'   How much the model "thinks" before it answers. "low" is fast and
+'   inexpensive; "medium" and "high" give better answers to hard questions.
+'   (This replaces the old temperature setting: current GPT models do not
+'   accept a temperature together with reasoning.)
+Const OPENAI_REASONING_EFFORT As String = "low"
 '
 ' ===================================================================
 Option Explicit
@@ -156,11 +167,11 @@ Sub ChatGPT()
 280       requestBody = "{" & _
               """model"": """ & OPENAI_MODEL & """," & _
               """messages"": [" & _
-              "{""role"":""system"", ""content"":""" & OPENAI_SYSTEM_CONTENT & """}," & _
+              "{""role"":""developer"", ""content"":""" & OPENAI_SYSTEM_CONTENT & """}," & _
               "{""role"":""user"", ""content"":""" & prompt & """}" & _
               "]," & _
-              """max_tokens"": " & OPENAI_MAX_TOKENS & "," & _
-              """temperature"": " & OPENAI_TEMPERATURE & _
+              """max_completion_tokens"": " & OPENAI_MAX_TOKENS & "," & _
+              """reasoning_effort"": """ & OPENAI_REASONING_EFFORT & """" & _
               "}"
               
           ' Open and send the HTTP request
@@ -310,17 +321,21 @@ End Function
 ' Function: CleanJSONString
 ' Parameters:
 '   - inputStr As String: The string to be cleaned.
-' Description: Cleans the provided JSON string by removing line breaks and replacing
-'              double quotes with single quotes.
+' Description: Cleans the provided JSON string by escaping backslashes, removing line
+'              breaks and replacing double quotes with single quotes.
 ' Returns: STRING - The cleaned string.
 ' Notes: Utilizes On Error Resume Next to handle potential run-time errors.
 ' =====================================================================================
 Private Function CleanJSONString(inputStr As String) As String
 880       On Error Resume Next
-          ' Remove line breaks
-890       CleanJSONString = Replace(inputStr, vbCrLf, "")
+          ' Escape backslashes so they do not break the JSON payload
+885       CleanJSONString = Replace(inputStr, "\", "\\")
+
+          ' Remove line breaks and tabs
+890       CleanJSONString = Replace(CleanJSONString, vbCrLf, "")
 900       CleanJSONString = Replace(CleanJSONString, vbCr, "")
 910       CleanJSONString = Replace(CleanJSONString, vbLf, "")
+915       CleanJSONString = Replace(CleanJSONString, vbTab, " ")
 
           ' Replace all double quotes with single quotes
 920       CleanJSONString = Replace(CleanJSONString, """", "'")

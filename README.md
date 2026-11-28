@@ -3,6 +3,10 @@
 # GPT-3.5-turbo and GPT-4 in Excel
 This repository contains VBA modules that enable integration of the GPT-3.5-turbo and GPT-4 models into Microsoft Excel, as demonstrated in the accompanying [YouTube video](https://youtu.be/3Z96yLlDim0). The provided VBA code allows you to leverage ChatGPT capabilities directly within Excel, aiding in various data processing and text generation tasks.
 
+> **Updated November 2026:** OpenAI shut down `gpt-4` and `gpt-3.5-turbo` on October 23, 2026, so the model from the video now returns an error. `mChatGPT.bas` now uses `gpt-6-luna`, OpenAI's fast and inexpensive model. To use another model, change the `OPENAI_MODEL` constant at the top of the module ([list of current models](https://developers.openai.com/api/docs/models)). Two settings changed with it: `max_tokens` is now `max_completion_tokens`, and `OPENAI_TEMPERATURE` was replaced by `OPENAI_REASONING_EFFORT`, because current GPT models do not accept a temperature together with reasoning. The system message is now sent with the `developer` role.
+>
+> If the macro in `Demo_ChatGPT.xlsm` still shows `gpt-4` in the VBA editor, delete the `mChatGPT` module and import the updated `mChatGPT.bas` (VBA editor > File > Import File...). Keep the `JsonConverter` module and the "Microsoft Scripting Runtime" reference.
+
 ## MyToolBelt Add-in
 If you're looking for a more comprehensive solution, consider trying the [MyToolBelt Add-in](https://pythonandvba.com/mytoolbelt). This Excel add-in also integrates ChatGPT into Excel, alongside additional features and improved error handling to enhance the user experience and streamline tasks.
 
